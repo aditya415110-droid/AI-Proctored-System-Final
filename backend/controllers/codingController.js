@@ -1,5 +1,7 @@
 import CodingQuestion from "../models/codingQuestionModel.js";
 import asyncHandler from "express-async-handler";
+import Exam from "../models/examModel.js";
+import Result from "../models/resultModel.js";
 
 // @desc    Submit a coding answer
 // @route   POST /api/coding/submit
@@ -17,6 +19,39 @@ const submitCodingAnswer = asyncHandler(async (req, res) => {
   if (!question) {
     res.status(404);
     throw new Error("Question not found");
+  }
+
+  // Enforce attempt limits on coding submissions
+  if (req.user && req.user.role === "student") {
+    const examId = question.examId;
+    const exam = await Exam.findOne({ examId });
+    if (!exam) {
+      res.status(404);
+      throw new Error("Exam not found");
+    }
+
+    const studentIdStr = req.user._id.toString();
+    const studentEmail = req.user.email;
+    const assignment = exam.assignedStudents && exam.assignedStudents.find(as =>
+      (as.studentId && as.studentId.toString() === studentIdStr) ||
+      (as.studentEmail && as.studentEmail.toLowerCase() === studentEmail.toLowerCase())
+    );
+
+    if (!assignment) {
+      res.status(403);
+      throw new Error("Access Denied: You are not assigned to this exam");
+    }
+
+    const attemptsCount = await Result.countDocuments({
+      examId,
+      userId: req.user._id
+    });
+
+    const allowed = (assignment.attemptsAllowed !== undefined && assignment.attemptsAllowed !== null) ? assignment.attemptsAllowed : 1;
+    if (attemptsCount > allowed) {
+      res.status(403);
+      throw new Error("Access Denied: You have reached the maximum attempts allowed for this exam");
+    }
   }
 
   // Update the question with the submitted answer
@@ -140,6 +175,38 @@ const getCodingQuestionsByExamId = asyncHandler(async (req, res) => {
   }
 
   try {
+    // Enforce attempt limits for students
+    if (req.user && req.user.role === "student") {
+      const exam = await Exam.findOne({ examId });
+      if (!exam) {
+        res.status(404);
+        throw new Error("Exam not found");
+      }
+
+      const studentIdStr = req.user._id.toString();
+      const studentEmail = req.user.email;
+      const assignment = exam.assignedStudents && exam.assignedStudents.find(as =>
+        (as.studentId && as.studentId.toString() === studentIdStr) ||
+        (as.studentEmail && as.studentEmail.toLowerCase() === studentEmail.toLowerCase())
+      );
+
+      if (!assignment) {
+        res.status(403);
+        throw new Error("Access Denied: You are not assigned to this exam");
+      }
+
+      const attemptsCount = await Result.countDocuments({
+        examId,
+        userId: req.user._id
+      });
+
+      const allowed = (assignment.attemptsAllowed !== undefined && assignment.attemptsAllowed !== null) ? assignment.attemptsAllowed : 1;
+      if (attemptsCount > allowed) {
+        res.status(403);
+        throw new Error("Access Denied: You have reached the maximum attempts allowed for this exam");
+      }
+    }
+
     const question = await CodingQuestion.findOne({
       examId: examId.toString(),
     });

@@ -45,6 +45,27 @@ export const examApiSlice = apiSlice.injectEndpoints({
         credentials: 'include',
       }),
     }),
+    // Get all exam results (for teachers)
+    getAllResults: builder.query({
+      query: () => ({
+        url: `${EXAMS_URL}/results/all`,
+        method: 'GET',
+      }),
+    }),
+    // Get results for a specific exam
+    getResultsByExamId: builder.query({
+      query: (examId) => ({
+        url: `${EXAMS_URL}/results/exam/${examId}`,
+        method: 'GET',
+      }),
+    }),
+    // Toggle result visibility to students
+    toggleResultVisibility: builder.mutation({
+      query: (resultId) => ({
+        url: `${EXAMS_URL}/results/${resultId}/toggle-visibility`,
+        method: 'PUT',
+      }),
+    }),
   }),
 });
 
@@ -55,4 +76,7 @@ export const {
   useGetQuestionsQuery,
   useCreateQuestionMutation,
   useDeleteExamMutation,
+  useGetAllResultsQuery,
+  useGetResultsByExamIdQuery,
+  useToggleResultVisibilityMutation,
 } = examApiSlice;

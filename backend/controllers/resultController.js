@@ -2,6 +2,7 @@ import asyncHandler from "express-async-handler";
 import Result from "../models/resultModel.js";
 import Question from "../models/quesModel.js";
 import CodingQuestion from "../models/codingQuestionModel.js";
+import Exam from "../models/examModel.js";
 
 // @desc    Save exam result
 // @route   POST /api/results
@@ -12,6 +13,38 @@ const saveResult = asyncHandler(async (req, res) => {
   if (!examId || !answers) {
     res.status(400);
     throw new Error("Please provide examId and answers");
+  }
+
+  // Enforce attempt limits on the backend
+  if (req.user && req.user.role === "student") {
+    const exam = await Exam.findOne({ examId });
+    if (!exam) {
+      res.status(404);
+      throw new Error("Exam not found");
+    }
+
+    const studentIdStr = req.user._id.toString();
+    const studentEmail = req.user.email;
+    const assignment = exam.assignedStudents && exam.assignedStudents.find(as =>
+      (as.studentId && as.studentId.toString() === studentIdStr) ||
+      (as.studentEmail && as.studentEmail.toLowerCase() === studentEmail.toLowerCase())
+    );
+
+    if (!assignment) {
+      res.status(403);
+      throw new Error("Access Denied: You are not assigned to this exam");
+    }
+
+    const attemptsCount = await Result.countDocuments({
+      examId,
+      userId: req.user._id
+    });
+
+    const allowed = (assignment.attemptsAllowed !== undefined && assignment.attemptsAllowed !== null) ? assignment.attemptsAllowed : 1;
+    if (attemptsCount >= allowed) {
+      res.status(403);
+      throw new Error("Access Denied: You have reached the maximum attempts allowed for this exam");
+    }
   }
 
   // Get all questions for this exam to calculate marks

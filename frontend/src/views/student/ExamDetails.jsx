@@ -159,6 +159,14 @@ const DescriptionAndInstructions = () => {
     navigate(`/exam/${examId}/${sessionId}`);
   };
 
+  if (isLoading || isExamsLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="300px" py={5}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
   return (
     <Card>
       <CardContent>
